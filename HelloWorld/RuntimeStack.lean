@@ -7,17 +7,17 @@ open Value
 
 namespace CheckedLang
 
-public abbrev StackCtx := List ValueTag
+public abbrev StackCtx := List Tag
 
 public inductive Cell where
   | undefined : Cell
-  | value (tag : ValueTag) (v : Value tag) : Cell
+  | value (tag : Tag) (v : Value tag) : Cell
 
-public def Cell.tag : Cell → ValueTag
+public def Cell.tag : Cell → Tag
   | .undefined => .undefined
   | .value tag _ => tag
 
-public def tagAgrees : Option ValueTag → Cell → Prop
+public def tagAgrees : Option Tag → Cell → Prop
   | none, _ => False
   | some tag, cell => tag = .undefined ∨ Cell.tag cell = tag
 
@@ -92,7 +92,7 @@ public def RuntimeStack.undefined {ctx : StackCtx} (rest : RuntimeStack ctx) :
           · simp
         · simpa using htag
 
-public def RuntimeStack.value {ctx : StackCtx} {tag : ValueTag} (v : Value tag)
+public def RuntimeStack.value {ctx : StackCtx} {tag : Tag} (v : Value tag)
     (rest : RuntimeStack ctx) : RuntimeStack (tag :: ctx) where
   cells := #[Cell.value tag v] ++ rest.slice
   top := 0
@@ -131,7 +131,7 @@ public theorem RuntimeStack.nonempty : (ctx : StackCtx) → Nonempty (RuntimeSta
 public instance : (ctx : StackCtx) → Nonempty (RuntimeStack ctx) :=
   RuntimeStack.nonempty
 
-public def Cell.get {tag : ValueTag} (c : Cell) (h : Cell.tag c = tag)
+public def Cell.get {tag : Tag} (c : Cell) (h : Cell.tag c = tag)
     (hne : tag ≠ .undefined) : Value tag :=
   match c with
   | .undefined =>
@@ -141,7 +141,7 @@ public def Cell.get {tag : ValueTag} (c : Cell) (h : Cell.tag c = tag)
       h ▸ v
 
 public def RuntimeStack.get {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat)
-    (tag : ValueTag) (hget : ctx[n]? = some tag) (hne : tag ≠ .undefined) : Value tag :=
+    (tag : Tag) (hget : ctx[n]? = some tag) (hne : tag ≠ .undefined) : Value tag :=
   let hn : n < ctx.length := (List.getElem?_eq_some_iff.mp hget).choose
   let hlt : stack.top + n < stack.cells.size := by
     have hbounds := stack.h_bounds
@@ -161,7 +161,7 @@ public def RuntimeStack.get {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat
   Cell.get c hcell hne
 
 public def RuntimeStack.set {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat)
-    (tag : ValueTag) (v : Value tag) (hn : n < ctx.length) :
+    (tag : Tag) (v : Value tag) (hn : n < ctx.length) :
     RuntimeStack (ctx.set n tag) :=
   let hlt : stack.top + n < stack.cells.size := by
     have hbounds := stack.h_bounds
@@ -281,7 +281,7 @@ public def RuntimeStack.append {ctx1 ctx2 : StackCtx} (s1 : RuntimeStack ctx1)
         exact htag
 
 public def RuntimeStack.undefinedStack (n : Nat) :
-    RuntimeStack (List.replicate n ValueTag.undefined) where
+    RuntimeStack (List.replicate n Tag.undefined) where
   cells := Array.replicate n Cell.undefined
   top := 0
   h_bounds := by simp
@@ -295,7 +295,7 @@ public def RuntimeStack.undefinedStack (n : Nat) :
       simp [hi', tagAgrees]
 
 public def RuntimeStack.allocate {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat) :
-    RuntimeStack (List.replicate n ValueTag.undefined ++ ctx) :=
+    RuntimeStack (List.replicate n Tag.undefined ++ ctx) :=
   if h : n ≤ stack.top then
     { cells := stack.cells
       top := stack.top - n
@@ -325,7 +325,7 @@ public def RuntimeStack.allocate {ctx : StackCtx} (stack : RuntimeStack ctx) (n 
           refine ⟨cell, ?_, ?_⟩
           · rw [hindex]
             exact hcell
-          · have hctx : (List.replicate n ValueTag.undefined ++ ctx)[i]? = ctx[j]? := by
+          · have hctx : (List.replicate n Tag.undefined ++ ctx)[i]? = ctx[j]? := by
               rw [List.getElem?_append_right (by simpa using hge)]
               rw [List.length_replicate]
             rw [hctx]

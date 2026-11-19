@@ -11,7 +11,7 @@ open Value
 namespace BaseLang
 
 public inductive Expr where
-  | atom {tag : ValueTag} (val : Value tag)
+  | atom {tag : Tag} (val : Value tag)
   | allocate (n : Nat)
   | deallocate (n : Nat)
   | get (n : Nat)

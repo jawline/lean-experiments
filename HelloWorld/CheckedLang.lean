@@ -18,14 +18,14 @@ open Implementation
 
 namespace CheckedLang
 
-public def Value.default : (tag : ValueTag) → tag ≠ .undefined → Value tag
+public def Value.default : (tag : Tag) → tag ≠ .undefined → Value tag
   | .undefined, h => (h rfl).elim
   | .unit, _ => .unitVal
   | .i32, _ => .i32Val 0
   | .f32, _ => .f32Val 0
   | .bool, _ => .boolVal false
 
-public theorem binOp_resultTag_ne_undefined {op : BinOp} {tag : ValueTag}
+public theorem binOp_resultTag_ne_undefined {op : BinOp} {tag : Tag}
     (h : op.is_legal_operation_for_type tag = true) :
     op.resultTag tag ≠ .undefined := by
   cases op with
@@ -44,12 +44,12 @@ public theorem binOp_resultTag_ne_undefined {op : BinOp} {tag : ValueTag}
 
 
 public structure TypedExpr (symbols : EnvironmentSymbols) (ctx : StackCtx) where
-  tag : ValueTag
+  tag : Tag
   outputCtx : StackCtx
   expr : CheckedExpr symbols ctx tag outputCtx
 
 public theorem CheckedExpr.nonemptyTag {symbols : EnvironmentSymbols}
-    {ctx : StackCtx} {tag : ValueTag} {ctx' : StackCtx} :
+    {ctx : StackCtx} {tag : Tag} {ctx' : StackCtx} :
     CheckedExpr symbols ctx tag ctx' → Nonempty (Value tag)
   | .atom val => ⟨val⟩
   | .binOp op _ _ h => ⟨Value.default _ (binOp_resultTag_ne_undefined h)⟩
@@ -63,7 +63,7 @@ public theorem CheckedExpr.nonemptyTag {symbols : EnvironmentSymbols}
 public def ensure (p : Prop) [Decidable p] (err : String) : Except String (PLift p) :=
   if h : p then Except.ok ⟨h⟩ else Except.error err
 
-public def ensureBinOp (op : BinOp) (lhs rhs : ValueTag)
+public def ensureBinOp (op : BinOp) (lhs rhs : Tag)
     : Except String (PLift (lhs = rhs ∧ op.is_legal_operation_for_type lhs = true)) := do
   let ⟨h⟩ ← ensure (lhs = rhs) "Binary operation is illegal on values of different types"
   let ⟨q⟩ ← ensure (op.is_legal_operation_for_type lhs = true) "Binary operation is illegal on this type"
@@ -122,7 +122,7 @@ public def typecheckWith (symbols : EnvironmentSymbols) (ctx : StackCtx) :
         | some slot => Except.ok slot
         | none => Except.error s!"Unknown function: {functionName}"
       let sig := (symbols.get slot).2
-      let rec go (args : List Expr) (expected : List ValueTag) (ctx : StackCtx) :
+      let rec go (args : List Expr) (expected : List Tag) (ctx : StackCtx) :
           Except String (Σ ctx' : StackCtx, CheckedArgs symbols ctx expected ctx') :=
         match args, expected with
         | [], [] => Except.ok ⟨ctx, .nil⟩
@@ -163,7 +163,7 @@ public def typecheckFunction (symbols : EnvironmentSymbols) (sig : FunctionSigna
 mutual
   public partial def evalChecked {symbols : EnvironmentSymbols}
       (env : EnvironmentWithImplementation symbols)
-      {ctx : StackCtx} {tag : ValueTag} {ctx' : StackCtx}
+      {ctx : StackCtx} {tag : Tag} {ctx' : StackCtx}
       [Nonempty (Value tag)] :
       CheckedExpr symbols ctx tag ctx' → RuntimeStack ctx → Value tag × RuntimeStack ctx'
     | .atom val, stack => (val, stack)
@@ -196,7 +196,7 @@ mutual
 
   public partial def evalArgs {symbols : EnvironmentSymbols}
       (env : EnvironmentWithImplementation symbols)
-      {ctx : StackCtx} {tags : List ValueTag} {ctx' : StackCtx} :
+      {ctx : StackCtx} {tags : List Tag} {ctx' : StackCtx} :
       CheckedArgs symbols ctx tags ctx' → RuntimeStack ctx →
         RuntimeStack tags × RuntimeStack ctx'
     | .nil, stack => (.nil, stack)
@@ -208,7 +208,7 @@ mutual
 end
 
 public def eval {symbols : EnvironmentSymbols} (env : EnvironmentWithImplementation symbols)
-    {tag : ValueTag} {ctx' : StackCtx} (expr : CheckedExpr symbols [] tag ctx') :
+    {tag : Tag} {ctx' : StackCtx} (expr : CheckedExpr symbols [] tag ctx') :
     Value tag :=
   haveI : Nonempty (Value tag) := CheckedExpr.nonemptyTag expr
   (evalChecked env expr .nil).1

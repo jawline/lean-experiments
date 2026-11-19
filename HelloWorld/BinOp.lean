@@ -14,13 +14,13 @@ public inductive ArithmeticBinOp where
   | divide
 
 @[expose] public def ArithmeticBinOp.is_legal_operation_for_type (_op : ArithmeticBinOp)
-    (tag : ValueTag) : Bool :=
+    (tag : Tag) : Bool :=
   match tag with
   | .unit | .i32 | .f32 => true
   | .undefined | .bool => false
 
 public def ArithmeticBinOp.implementation (op : ArithmeticBinOp)
-    : (tag : ValueTag) → op.is_legal_operation_for_type tag = true → Value tag → Value tag → Value tag
+    : (tag : Tag) → op.is_legal_operation_for_type tag = true → Value tag → Value tag → Value tag
   | .unit, _, _, _ => .unitVal
   | .i32, _, .i32Val a, .i32Val b =>
       .i32Val
@@ -39,15 +39,15 @@ public def ArithmeticBinOp.implementation (op : ArithmeticBinOp)
   | .undefined, h, _, _ => nomatch h
   | .bool, h, _, _ => nomatch h
 
-public def binOp {t : ValueTag} (op : ArithmeticBinOp)
+public def binOp {t : Tag} (op : ArithmeticBinOp)
     (select_implementation
-      : (tag : ValueTag) → op.is_legal_operation_for_type tag = true → Value tag → Value tag → Value tag)
+      : (tag : Tag) → op.is_legal_operation_for_type tag = true → Value tag → Value tag → Value tag)
     (lhs : Value t) (rhs : Value t) (h : op.is_legal_operation_for_type t = true)
     : Value t :=
   select_implementation t h lhs rhs
 
 
-public def ArithmeticBinOp.is_commutative (op : ArithmeticBinOp) (tag : ValueTag)
+public def ArithmeticBinOp.is_commutative (op : ArithmeticBinOp) (tag : Tag)
     : Prop :=
   ∀ (h : op.is_legal_operation_for_type tag = true) (a b : Value tag),
     ArithmeticBinOp.implementation op tag h a b
@@ -93,7 +93,7 @@ public inductive ComparisonBinOp where
   | greater_than
   | less_than
 
-@[expose] public def ComparisonBinOp.is_legal_operation_for_type (op : ComparisonBinOp) (tag : ValueTag) : Bool :=
+@[expose] public def ComparisonBinOp.is_legal_operation_for_type (op : ComparisonBinOp) (tag : Tag) : Bool :=
   match tag with
   | .undefined | .unit => false
   | .bool =>
@@ -103,7 +103,7 @@ public inductive ComparisonBinOp where
   | .i32 | .f32 => true
 
 public def ComparisonBinOp.implementation (op : ComparisonBinOp)
-    : (tag : ValueTag) → op.is_legal_operation_for_type tag = true → Value tag → Value tag → Value .bool
+    : (tag : Tag) → op.is_legal_operation_for_type tag = true → Value tag → Value tag → Value .bool
   | .undefined, h, _, _ => nomatch h
   | .unit, h, _, _ => nomatch h
   | .bool, h, .boolVal a, .boolVal b =>
@@ -131,16 +131,16 @@ public inductive BinOp where
   | arithmeticBinOp (op : ArithmeticBinOp)
   | comparisonBinOp (op : ComparisonBinOp)
 
-@[expose] public def BinOp.resultTag : BinOp → ValueTag → ValueTag
+@[expose] public def BinOp.resultTag : BinOp → Tag → Tag
   | .arithmeticBinOp _, tag => tag
   | .comparisonBinOp _, _ => .bool
 
-@[expose] public def BinOp.is_legal_operation_for_type : BinOp → ValueTag → Bool
+@[expose] public def BinOp.is_legal_operation_for_type : BinOp → Tag → Bool
   | .arithmeticBinOp op, tag => op.is_legal_operation_for_type tag
   | .comparisonBinOp op, tag => op.is_legal_operation_for_type tag
 
 public def BinOp.implementation
-    : (op : BinOp) → (tag : ValueTag) → op.is_legal_operation_for_type tag = true
+    : (op : BinOp) → (tag : Tag) → op.is_legal_operation_for_type tag = true
       → Value tag → Value tag → Value (op.resultTag tag)
   | .arithmeticBinOp aop, tag, h, lhs, rhs =>
       ArithmeticBinOp.implementation aop tag h lhs rhs

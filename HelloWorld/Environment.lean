@@ -7,8 +7,8 @@ open Value
 namespace Environment
 
 public structure FunctionSignature where
-  inputs : List ValueTag
-  output : ValueTag
+  inputs : List Tag
+  output : Tag
 deriving DecidableEq
 
 public abbrev EnvironmentSymbols := Array (String × FunctionSignature)
