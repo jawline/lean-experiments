@@ -5,11 +5,16 @@ public import HelloWorld.BinOp
 public import HelloWorld.Environment
 public import HelloWorld.BaseLang
 public import HelloWorld.RuntimeStack
+public import HelloWorld.CheckedExpr
+public import HelloWorld.EnvironmentAndImplementation
 
 import Aesop
 
 open Value
 open BaseLang
+open Environment
+open CheckedExpr
+open EnvironmentAndImplementation
 
 namespace CheckedLang
 
@@ -37,45 +42,6 @@ public theorem binOp_resultTag_ne_undefined {op : BinOp} {tag : ValueTag}
             ArithmeticBinOp.is_legal_operation_for_type] at h
   | comparisonBinOp cop => simp [BinOp.resultTag]
 
-mutual
-  public inductive CheckedExpr (symbols : EnvironmentSymbols) :
-      StackCtx → ValueTag → StackCtx → Type where
-    | atom {ctx : StackCtx} {tag : ValueTag} (val : Value tag) :
-        CheckedExpr symbols ctx tag ctx
-    | binOp {ctx ctx1 ctx2 : StackCtx} {tag : ValueTag} (op : BinOp)
-        (lhs : CheckedExpr symbols ctx tag ctx1)
-        (rhs : CheckedExpr symbols ctx1 tag ctx2)
-        (h : op.is_legal_operation_for_type tag = true) :
-        CheckedExpr symbols ctx (op.resultTag tag) ctx2
-    | allocate {ctx : StackCtx} (n : Nat) :
-        CheckedExpr symbols ctx .unit (List.replicate n .undefined ++ ctx)
-    | deallocate {ctx : StackCtx} (n : Nat) (h : n ≤ ctx.length) :
-        CheckedExpr symbols ctx .unit (ctx.drop n)
-    | get {ctx : StackCtx} {tag : ValueTag} (n : Nat)
-        (h : ctx[n]? = some tag) (hne : tag ≠ .undefined) :
-        CheckedExpr symbols ctx tag ctx
-    | set {ctx ctx1 : StackCtx} {tag : ValueTag} (n : Nat)
-        (e : CheckedExpr symbols ctx tag ctx1)
-        (hn : n < ctx1.length) :
-        CheckedExpr symbols ctx .unit (ctx1.set n tag)
-    | branch {ctx ctx1 ctx2 : StackCtx} {tag : ValueTag}
-        (cmp : CheckedExpr symbols ctx .bool ctx1)
-        (lhs : CheckedExpr symbols ctx1 tag ctx2)
-        (rhs : CheckedExpr symbols ctx1 tag ctx2) :
-        CheckedExpr symbols ctx tag ctx2
-    | call {ctx ctx' : StackCtx} (function : FunctionReference symbols)
-        (arguments : CheckedArgs symbols ctx (symbols.get function.function_slot).2.inputs ctx')
-        (hout : (symbols.get function.function_slot).2.output ≠ .undefined) :
-        CheckedExpr symbols ctx (symbols.get function.function_slot).2.output ctx'
-
-  public inductive CheckedArgs (symbols : EnvironmentSymbols) :
-      StackCtx → List ValueTag → StackCtx → Type where
-    | nil {ctx : StackCtx} : CheckedArgs symbols ctx [] ctx
-    | cons {ctx ctx1 ctx2 : StackCtx} {tag : ValueTag} {tags : List ValueTag}
-        (arg : CheckedExpr symbols ctx tag ctx1)
-        (rest : CheckedArgs symbols ctx1 tags ctx2) :
-        CheckedArgs symbols ctx (tag :: tags) ctx2
-end
 
 public structure TypedExpr (symbols : EnvironmentSymbols) (ctx : StackCtx) where
   tag : ValueTag
@@ -184,9 +150,6 @@ public def typecheckIn (symbols : EnvironmentSymbols) (e : Expr) (ctx : StackCtx
     : Except String (TypedExpr symbols ctx) :=
   typecheckWith symbols ctx e
 
-public structure CheckedFunction (symbols : EnvironmentSymbols) (sig : FunctionSignature) where
-  outputCtx : StackCtx
-  body : CheckedExpr symbols sig.inputs sig.output outputCtx
 
 public def typecheckFunction (symbols : EnvironmentSymbols) (sig : FunctionSignature)
     (body : Expr) : Except String (CheckedFunction symbols sig) := do
@@ -196,47 +159,6 @@ public def typecheckFunction (symbols : EnvironmentSymbols) (sig : FunctionSigna
   let bodyExpr : CheckedExpr symbols sig.inputs sig.output typed.outputCtx :=
     h ▸ typed.expr
   return ⟨typed.outputCtx, bodyExpr⟩
-
-public structure CheckedImplementation (symbols : EnvironmentSymbols) where
-  slot : Fin symbols.size
-  function : CheckedFunction symbols (symbols.get slot).2
-
-public structure EnvironmentWithImplementation (symbols : EnvironmentSymbols) where
-  implementations : Vector (CheckedImplementation symbols) symbols.size
-  h_slot : ∀ (i : Fin symbols.size),
-    (implementations[i.val]'i.isLt).slot = i
-
-private def buildCheckedImplementation (symbols : EnvironmentSymbols) (bodies : Array Expr)
-    (h_size : bodies.size = symbols.size) (slot : Fin symbols.size) :
-    Except String { impl : CheckedImplementation symbols // impl.slot = slot } := do
-  let body := bodies[slot.val]'(by simp [h_size])
-  let checked ← typecheckFunction symbols (symbols.get slot).2 body
-  return ⟨⟨slot, checked⟩, rfl⟩
-
-private def AlignedImplementations.toEnvironment {symbols : EnvironmentSymbols}
-    (aligned : AlignedImplementations symbols (CheckedImplementation symbols)
-      (fun impl => impl.slot) symbols.size (Nat.le_refl _)) :
-    EnvironmentWithImplementation symbols :=
-  { implementations := aligned.implementations
-    h_slot := by
-      intro i
-      have h := aligned.h_slot i
-      simpa [Fin.eta] using h }
-
-public def EnvironmentWithImplementation.get {symbols : EnvironmentSymbols}
-    (env : EnvironmentWithImplementation symbols) (slot : Fin symbols.size)
-    : CheckedFunction symbols (symbols.get slot).2 :=
-  have hslot : (env.implementations[slot.val]'slot.isLt).slot = slot :=
-    env.h_slot slot
-  hslot ▸ (env.implementations[slot.val]'slot.isLt).function
-
-public def EnvironmentWithImplementation.build (symbols : EnvironmentSymbols) (bodies : Array Expr)
-    (h_size : bodies.size = symbols.size) : Except String (EnvironmentWithImplementation symbols) := do
-  let aligned ← buildAlignedImplementations
-    (fun impl : CheckedImplementation symbols => impl.slot)
-    (buildCheckedImplementation symbols bodies h_size)
-    symbols.size (Nat.le_refl _)
-  return aligned.toEnvironment
 
 mutual
   public partial def evalChecked {symbols : EnvironmentSymbols}
@@ -298,3 +220,15 @@ public def evalTyped {symbols : EnvironmentSymbols} (env : EnvironmentWithImplem
   evalChecked env k.expr stack
 
 end CheckedLang
+
+namespace EnvironmentAndImplementation
+
+open Environment
+open BaseLang
+
+public def EnvironmentWithImplementation.build (symbols : EnvironmentSymbols) (bodies : Array Expr)
+    (h_size : bodies.size = symbols.size) : Except String (EnvironmentWithImplementation symbols) :=
+  EnvironmentWithImplementation.buildWith symbols bodies h_size
+    (fun slot body => CheckedLang.typecheckFunction symbols (symbols.get slot).2 body)
+
+end EnvironmentAndImplementation
