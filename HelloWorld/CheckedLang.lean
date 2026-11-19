@@ -6,7 +6,7 @@ public import HelloWorld.Environment
 public import HelloWorld.BaseLang
 public import HelloWorld.RuntimeStack
 public import HelloWorld.CheckedExpr
-public import HelloWorld.EnvironmentAndImplementation
+public import HelloWorld.Implementation
 
 import Aesop
 
@@ -14,7 +14,7 @@ open Value
 open BaseLang
 open Environment
 open CheckedExpr
-open EnvironmentAndImplementation
+open Implementation
 
 namespace CheckedLang
 
@@ -221,7 +221,7 @@ public def evalTyped {symbols : EnvironmentSymbols} (env : EnvironmentWithImplem
 
 end CheckedLang
 
-namespace EnvironmentAndImplementation
+namespace Implementation
 
 open Environment
 open BaseLang
@@ -231,4 +231,4 @@ public def EnvironmentWithImplementation.build (symbols : EnvironmentSymbols) (b
   EnvironmentWithImplementation.buildWith symbols bodies h_size
     (fun slot body => CheckedLang.typecheckFunction symbols (symbols.get slot).2 body)
 
-end EnvironmentAndImplementation
+end Implementation

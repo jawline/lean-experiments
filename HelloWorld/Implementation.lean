@@ -11,7 +11,7 @@ open Environment
 open CheckedExpr
 open CheckedLang
 
-namespace EnvironmentAndImplementation
+namespace Implementation
 
 
 public structure CheckedFunction (symbols : EnvironmentSymbols) (sig : FunctionSignature) where
@@ -115,4 +115,4 @@ public def EnvironmentWithImplementation.buildWith (symbols : EnvironmentSymbols
   return aligned.toEnvironment
 
 
-end EnvironmentAndImplementation
+end Implementation
