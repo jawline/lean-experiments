@@ -5,36 +5,22 @@ public import StackMachine.BinOp
 public import StackMachine.Environment
 public import StackMachine.BaseLang
 public import StackMachine.StackContext
-public import StackMachine.RuntimeStack
 public import StackMachine.CheckedExpr
-public import StackMachine.Implementation
-
-import Aesop
+public import StackMachine.CheckedFunction
 
 open Value
 open BaseLang
 open Environment
 open CheckedExpr
-open Implementation
+open CheckedLang
+open CheckedFunction
 
-namespace CheckedLang
+namespace Typecheck
 
 public structure TypedExpr (symbols : EnvironmentSymbols) (ctx : StackContext) where
   tag : Tag
   outputContext : StackContext
   expr : CheckedExpr symbols ctx tag outputContext
-
-public theorem CheckedExpr.nonemptyTag {symbols : EnvironmentSymbols}
-    {ctx : StackContext} {tag : Tag} {ctx' : StackContext} :
-    CheckedExpr symbols ctx tag ctx' → Nonempty (Value tag)
-  | .atom val => ⟨val⟩
-  | .binOp op _ _ h => ⟨Value.default _ (BinOp.allBinaryOperationsYieldWellDefinedValues h)⟩
-  | .allocate _ => ⟨.unitVal⟩
-  | .deallocate _ _ => ⟨.unitVal⟩
-  | .get _ _ hne => ⟨Value.default _ hne⟩
-  | .set _ _ _ => ⟨.unitVal⟩
-  | .branch _ lhs _ => CheckedExpr.nonemptyTag lhs
-  | .call _ _ hout => ⟨Value.default _ hout⟩
 
 public def ensure (p : Prop) [Decidable p] (err : String) : Except String (PLift p) :=
   if h : p then Except.ok ⟨h⟩ else Except.error err
@@ -136,75 +122,4 @@ public def typecheckFunction (symbols : EnvironmentSymbols) (sig : FunctionSigna
     h ▸ typed.expr
   return ⟨typed.outputContext, bodyExpr⟩
 
-mutual
-  public partial def evalChecked {symbols : EnvironmentSymbols}
-      (env : EnvironmentWithImplementation symbols)
-      {ctx : StackContext} {tag : Tag} {ctx' : StackContext}
-      [Nonempty (Value tag)] :
-      CheckedExpr symbols ctx tag ctx' → RuntimeStack ctx → Value tag × RuntimeStack ctx'
-    | .atom val, stack => (val, stack)
-    | .binOp (tag := operandTag) op lhs rhs is_legal, stack =>
-        haveI : Nonempty (Value operandTag) := CheckedExpr.nonemptyTag lhs
-        let (lv, stack1) := evalChecked env lhs stack
-        let (rv, stack2) := evalChecked env rhs stack1
-        (BinOp.implementation op operandTag is_legal lv rv, stack2)
-    | .allocate n, stack => (.unitVal, RuntimeStack.allocate stack n)
-    | .deallocate n h, stack => (.unitVal, RuntimeStack.deallocate stack n h)
-    | .get (tag := tag) n h hne, stack =>
-        (RuntimeStack.get stack n tag h hne, stack)
-    | .set (tag := tag) n e hn, stack =>
-        haveI : Nonempty (Value tag) := CheckedExpr.nonemptyTag e
-        let (v, stack1) := evalChecked env e stack
-        (.unitVal, RuntimeStack.set stack1 n tag v hn)
-    | .branch (tag := tag) cmp lhs rhs, stack =>
-        haveI : Nonempty (Value tag) := CheckedExpr.nonemptyTag lhs
-        haveI : Nonempty (Value .bool) := ⟨.boolVal false⟩
-        let (cond, stack1) := evalChecked env cmp stack
-        match cond with
-        | .boolVal b => if b then evalChecked env lhs stack1 else evalChecked env rhs stack1
-    | .call ref args hout, stack =>
-        let (calleeStack, stack1) := evalArgs env args stack
-        let checkedFunction := EnvironmentWithImplementation.get env ref.function_slot
-        haveI : Nonempty (Value (symbols.get ref.function_slot).2.output) :=
-          ⟨Value.default _ hout⟩
-        let (result, _) := evalChecked env checkedFunction.body calleeStack
-        (result, stack1)
-
-  public partial def evalArgs {symbols : EnvironmentSymbols}
-      (env : EnvironmentWithImplementation symbols)
-      {ctx : StackContext} {tags : List Tag} {ctx' : StackContext} :
-      CheckedArgs symbols ctx tags ctx' → RuntimeStack ctx →
-        RuntimeStack tags × RuntimeStack ctx'
-    | .nil, stack => (.nil, stack)
-    | .cons (tag := tag) arg rest, stack =>
-        haveI : Nonempty (Value tag) := CheckedExpr.nonemptyTag arg
-        let (v, stack1) := evalChecked env arg stack
-        let (calleeRest, stack2) := evalArgs env rest stack1
-        (.value v calleeRest, stack2)
-end
-
-public def eval {symbols : EnvironmentSymbols} (env : EnvironmentWithImplementation symbols)
-    {tag : Tag} {ctx' : StackContext} (expr : CheckedExpr symbols [] tag ctx') :
-    Value tag :=
-  haveI : Nonempty (Value tag) := CheckedExpr.nonemptyTag expr
-  (evalChecked env expr .nil).1
-
-public def evalTyped {symbols : EnvironmentSymbols} (env : EnvironmentWithImplementation symbols)
-    {ctx : StackContext} (k : TypedExpr symbols ctx) (stack : RuntimeStack ctx) :
-    Value k.tag × RuntimeStack k.outputContext :=
-  haveI : Nonempty (Value k.tag) := CheckedExpr.nonemptyTag k.expr
-  evalChecked env k.expr stack
-
-end CheckedLang
-
-namespace Implementation
-
-open Environment
-open BaseLang
-
-public def EnvironmentWithImplementation.build (symbols : EnvironmentSymbols) (bodies : Array Expr)
-    (h_size : bodies.size = symbols.size) : Except String (EnvironmentWithImplementation symbols) :=
-  EnvironmentWithImplementation.buildWith symbols bodies h_size
-    (fun slot body => CheckedLang.typecheckFunction symbols (symbols.get slot).2 body)
-
-end Implementation
+end Typecheck

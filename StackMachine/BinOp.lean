@@ -115,9 +115,7 @@ public theorem BinOp.allBinaryOperationsYieldWellDefinedValues {op : BinOp} {tag
   cases op with
   | arithmeticBinOp aop =>
       cases tag with
-      | undefined =>
-          simp [BinOp.is_legal_operation_for_type,
-            ArithmeticBinOp.is_legal_operation_for_type] at h
+      | undefined => nomatch h
       | unit => simp [BinOp.resultTag]
       | i32 => simp [BinOp.resultTag]
       | f32 => simp [BinOp.resultTag]
