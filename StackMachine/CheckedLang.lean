@@ -19,25 +19,6 @@ open Implementation
 
 namespace CheckedLang
 
-
-public theorem binaryOpAlwaysProducesARealType {op : BinOp} {tag : Tag}
-    (h : op.is_legal_operation_for_type tag = true) :
-    op.resultTag tag ≠ .undefined := by
-  cases op with
-  | arithmeticBinOp aop =>
-      cases tag with
-      | undefined =>
-          simp [BinOp.is_legal_operation_for_type,
-            ArithmeticBinOp.is_legal_operation_for_type] at h
-      | unit => simp [BinOp.resultTag]
-      | i32 => simp [BinOp.resultTag]
-      | f32 => simp [BinOp.resultTag]
-      | bool =>
-          simp [BinOp.is_legal_operation_for_type,
-            ArithmeticBinOp.is_legal_operation_for_type] at h
-  | comparisonBinOp cop => simp [BinOp.resultTag]
-
-
 public structure TypedExpr (symbols : EnvironmentSymbols) (ctx : StackContext) where
   tag : Tag
   outputContext : StackContext
@@ -47,7 +28,7 @@ public theorem CheckedExpr.nonemptyTag {symbols : EnvironmentSymbols}
     {ctx : StackContext} {tag : Tag} {ctx' : StackContext} :
     CheckedExpr symbols ctx tag ctx' → Nonempty (Value tag)
   | .atom val => ⟨val⟩
-  | .binOp op _ _ h => ⟨Value.default _ (binaryOpAlwaysProducesARealType h)⟩
+  | .binOp op _ _ h => ⟨Value.default _ (BinOp.allBinaryOperationsYieldWellDefinedValues h)⟩
   | .allocate _ => ⟨.unitVal⟩
   | .deallocate _ _ => ⟨.unitVal⟩
   | .get _ _ hne => ⟨Value.default _ hne⟩

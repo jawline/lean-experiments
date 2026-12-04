@@ -50,3 +50,19 @@ mutual
         (rest : CheckedArgs symbols ctx1 tags ctx2) :
         CheckedArgs symbols ctx (tag :: tags) ctx2
 end
+
+-- This shows that for any CHeckedExpr symbols ctx tag ctx' it is possible to
+-- construct a value in the : Value tag type (so it is not undefined, which has
+-- a tag but not way to construct the unductive value).
+public theorem CheckedExpr.evaluationNeverProducesUndefinedValues {symbols : EnvironmentSymbols}
+    {ctx : StackContext} {tag : Tag} {ctx' : StackContext} :
+    CheckedExpr symbols ctx tag ctx' → Nonempty (Value tag)
+  | .atom val => ⟨val⟩
+  | .binOp op _ _ h => ⟨Value.default _ (BinOp.allBinaryOperationsYieldWellDefinedValues h)⟩
+  | .allocate _ => ⟨.unitVal⟩
+  | .deallocate _ _ => ⟨.unitVal⟩
+  | .get _ _ hne => ⟨Value.default _ hne⟩
+  | .set _ _ _ => ⟨.unitVal⟩
+  | .branch _ lhs _ => CheckedExpr.evaluationNeverProducesUndefinedValues lhs
+  | .call _ _ hout => ⟨Value.default _ hout⟩
+

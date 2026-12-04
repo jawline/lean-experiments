@@ -17,7 +17,6 @@ public inductive Value : Value.Tag → Type
   | i32Val (val : Int32) : Value .i32
   | f32Val (val : Float32) : Value .f32
 
-
 public def Value.default : (tag : Tag) → tag ≠ .undefined → Value tag
   | .undefined, h => (h rfl).elim
   | .unit, _ => .unitVal

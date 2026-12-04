@@ -106,4 +106,24 @@ public def BinOp.implementation
   | .comparisonBinOp cop, tag, h, lhs, rhs =>
       ComparisonBinOp.implementation cop tag h lhs rhs
 
+-- Demonstrate that all binary operations never produce an undefined.
+-- This is valid because Value.undefined cannot be used in any operation.
+-- Binary operations are defined as op : {tag}  tag Value -> tag Value -> (BinOp.resultType op tag) Value
+public theorem BinOp.allBinaryOperationsYieldWellDefinedValues {op : BinOp} {tag : Tag}
+    (h : op.is_legal_operation_for_type tag = true) :
+    op.resultTag tag ≠ .undefined := by
+  cases op with
+  | arithmeticBinOp aop =>
+      cases tag with
+      | undefined =>
+          simp [BinOp.is_legal_operation_for_type,
+            ArithmeticBinOp.is_legal_operation_for_type] at h
+      | unit => simp [BinOp.resultTag]
+      | i32 => simp [BinOp.resultTag]
+      | f32 => simp [BinOp.resultTag]
+      | bool =>
+          simp [BinOp.is_legal_operation_for_type,
+            ArithmeticBinOp.is_legal_operation_for_type] at h
+  | comparisonBinOp cop => simp [BinOp.resultTag]
+
 end Value
