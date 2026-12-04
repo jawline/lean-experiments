@@ -42,6 +42,10 @@ mutual
         (hout : (symbols.get function.function_slot).2.output ≠ .undefined) :
         CheckedExpr symbols ctx (symbols.get function.function_slot).2.output ctx'
 
+  -- A list of typechecked expressions which match the supplied tag list
+  -- exactly. This demonstrates that when you populate a stack with the
+  -- evaluation of these expressions you will get a stack context containing
+  -- List Tag values.
   public inductive CheckedArgs (symbols : EnvironmentSymbols) :
       StackContext → List Tag → StackContext → Type where
     | nil {ctx : StackContext} : CheckedArgs symbols ctx [] ctx
