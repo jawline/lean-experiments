@@ -3,52 +3,50 @@ module
 public import StackMachine.Value
 public import StackMachine.BinOp
 public import StackMachine.Environment
+public import StackMachine.StackContext
 public import StackMachine.RuntimeStack
 
 open Value
 open Environment
 open CheckedLang
 
-namespace CheckedExpr
 
 mutual
   public inductive CheckedExpr (symbols : EnvironmentSymbols) :
-      StackCtx → Tag → StackCtx → Type where
-    | atom {ctx : StackCtx} {tag : Tag} (val : Value tag) :
+      StackContext → Tag → StackContext → Type where
+    | atom {ctx : StackContext} {tag : Tag} (val : Value tag) :
         CheckedExpr symbols ctx tag ctx
-    | binOp {ctx ctx1 ctx2 : StackCtx} {tag : Tag} (op : BinOp)
+    | binOp {ctx ctx1 ctx2 : StackContext} {tag : Tag} (op : BinOp)
         (lhs : CheckedExpr symbols ctx tag ctx1)
         (rhs : CheckedExpr symbols ctx1 tag ctx2)
         (h : op.is_legal_operation_for_type tag = true) :
         CheckedExpr symbols ctx (op.resultTag tag) ctx2
-    | allocate {ctx : StackCtx} (n : Nat) :
+    | allocate {ctx : StackContext} (n : Nat) :
         CheckedExpr symbols ctx .unit (List.replicate n .undefined ++ ctx)
-    | deallocate {ctx : StackCtx} (n : Nat) (h : n ≤ ctx.length) :
+    | deallocate {ctx : StackContext} (n : Nat) (h : n ≤ ctx.length) :
         CheckedExpr symbols ctx .unit (ctx.drop n)
-    | get {ctx : StackCtx} {tag : Tag} (n : Nat)
+    | get {ctx : StackContext} {tag : Tag} (n : Nat)
         (h : ctx[n]? = some tag) (hne : tag ≠ .undefined) :
         CheckedExpr symbols ctx tag ctx
-    | set {ctx ctx1 : StackCtx} {tag : Tag} (n : Nat)
+    | set {ctx ctx1 : StackContext} {tag : Tag} (n : Nat)
         (e : CheckedExpr symbols ctx tag ctx1)
         (hn : n < ctx1.length) :
         CheckedExpr symbols ctx .unit (ctx1.set n tag)
-    | branch {ctx ctx1 ctx2 : StackCtx} {tag : Tag}
+    | branch {ctx ctx1 ctx2 : StackContext} {tag : Tag}
         (cmp : CheckedExpr symbols ctx .bool ctx1)
         (lhs : CheckedExpr symbols ctx1 tag ctx2)
         (rhs : CheckedExpr symbols ctx1 tag ctx2) :
         CheckedExpr symbols ctx tag ctx2
-    | call {ctx ctx' : StackCtx} (function : FunctionReference symbols)
+    | call {ctx ctx' : StackContext} (function : FunctionReference symbols)
         (arguments : CheckedArgs symbols ctx (symbols.get function.function_slot).2.inputs ctx')
         (hout : (symbols.get function.function_slot).2.output ≠ .undefined) :
         CheckedExpr symbols ctx (symbols.get function.function_slot).2.output ctx'
 
   public inductive CheckedArgs (symbols : EnvironmentSymbols) :
-      StackCtx → List Tag → StackCtx → Type where
-    | nil {ctx : StackCtx} : CheckedArgs symbols ctx [] ctx
-    | cons {ctx ctx1 ctx2 : StackCtx} {tag : Tag} {tags : List Tag}
+      StackContext → List Tag → StackContext → Type where
+    | nil {ctx : StackContext} : CheckedArgs symbols ctx [] ctx
+    | cons {ctx ctx1 ctx2 : StackContext} {tag : Tag} {tags : List Tag}
         (arg : CheckedExpr symbols ctx tag ctx1)
         (rest : CheckedArgs symbols ctx1 tags ctx2) :
         CheckedArgs symbols ctx (tag :: tags) ctx2
 end
-
-end CheckedExpr

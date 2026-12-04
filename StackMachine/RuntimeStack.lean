@@ -2,12 +2,11 @@ module
 
 public import StackMachine.Value
 public import StackMachine.Environment
+public import StackMachine.StackContext
 
 open Value
 
 namespace CheckedLang
-
-public abbrev StackCtx := List Tag
 
 public inductive Cell where
   | undefined : Cell
@@ -21,17 +20,17 @@ public def tagAgrees : Option Tag → Cell → Prop
   | none, _ => False
   | some tag, cell => tag = .undefined ∨ Cell.tag cell = tag
 
-public structure RuntimeStack (ctx : StackCtx) where
+public structure RuntimeStack (ctx : StackContext) where
   cells : Array Cell
   top : Nat
   h_bounds : top + ctx.length ≤ cells.size
   h_tags : ∀ (i : Nat), i < ctx.length →
     ∃ cell, cells[top + i]? = some cell ∧ tagAgrees ctx[i]? cell
 
-public def RuntimeStack.slice {ctx : StackCtx} (stack : RuntimeStack ctx) : Array Cell :=
+public def RuntimeStack.slice {ctx : StackContext} (stack : RuntimeStack ctx) : Array Cell :=
   stack.cells.extract stack.top (stack.top + ctx.length)
 
-public theorem RuntimeStack.slice_length {ctx : StackCtx} (stack : RuntimeStack ctx) :
+public theorem RuntimeStack.slice_length {ctx : StackContext} (stack : RuntimeStack ctx) :
     stack.slice.size = ctx.length := by
   rw [RuntimeStack.slice, Array.size_extract]
   have hmin : min (stack.top + ctx.length) stack.cells.size = stack.top + ctx.length :=
@@ -39,7 +38,7 @@ public theorem RuntimeStack.slice_length {ctx : StackCtx} (stack : RuntimeStack 
   rw [hmin]
   omega
 
-public theorem RuntimeStack.slice_getElem? {ctx : StackCtx} (stack : RuntimeStack ctx)
+public theorem RuntimeStack.slice_getElem? {ctx : StackContext} (stack : RuntimeStack ctx)
     {i : Nat} (hi : i < ctx.length) :
     stack.slice[i]? = stack.cells[stack.top + i]? := by
   rw [RuntimeStack.slice, Array.getElem?_extract]
@@ -50,10 +49,10 @@ public theorem RuntimeStack.slice_getElem? {ctx : StackCtx} (stack : RuntimeStac
   rw [hsub]
   simp [hi]
 
-public def RuntimeStack.toCellList {ctx : StackCtx} (stack : RuntimeStack ctx) : List Cell :=
+public def RuntimeStack.toCellList {ctx : StackContext} (stack : RuntimeStack ctx) : List Cell :=
   stack.slice.toList
 
-public theorem RuntimeStack.toCellList_length {ctx : StackCtx} (stack : RuntimeStack ctx) :
+public theorem RuntimeStack.toCellList_length {ctx : StackContext} (stack : RuntimeStack ctx) :
     stack.toCellList.length = ctx.length := by
   rw [RuntimeStack.toCellList, Array.length_toList, stack.slice_length]
 
@@ -65,7 +64,7 @@ public def RuntimeStack.nil : RuntimeStack [] where
     intro i hi
     simp at hi
 
-public def RuntimeStack.undefined {ctx : StackCtx} (rest : RuntimeStack ctx) :
+public def RuntimeStack.undefined {ctx : StackContext} (rest : RuntimeStack ctx) :
     RuntimeStack (.undefined :: ctx) where
   cells := #[Cell.undefined] ++ rest.slice
   top := 0
@@ -92,7 +91,7 @@ public def RuntimeStack.undefined {ctx : StackCtx} (rest : RuntimeStack ctx) :
           · simp
         · simpa using htag
 
-public def RuntimeStack.value {ctx : StackCtx} {tag : Tag} (v : Value tag)
+public def RuntimeStack.value {ctx : StackContext} {tag : Tag} (v : Value tag)
     (rest : RuntimeStack ctx) : RuntimeStack (tag :: ctx) where
   cells := #[Cell.value tag v] ++ rest.slice
   top := 0
@@ -119,7 +118,7 @@ public def RuntimeStack.value {ctx : StackCtx} {tag : Tag} (v : Value tag)
           · simp
         · simpa using htag
 
-public theorem RuntimeStack.nonempty : (ctx : StackCtx) → Nonempty (RuntimeStack ctx)
+public theorem RuntimeStack.nonempty : (ctx : StackContext) → Nonempty (RuntimeStack ctx)
   | [] => ⟨RuntimeStack.nil⟩
   | .undefined :: ctx =>
       ⟨RuntimeStack.undefined (Classical.choice (RuntimeStack.nonempty ctx))⟩
@@ -128,7 +127,7 @@ public theorem RuntimeStack.nonempty : (ctx : StackCtx) → Nonempty (RuntimeSta
   | .f32 :: ctx => ⟨RuntimeStack.value (.f32Val 0) (Classical.choice (RuntimeStack.nonempty ctx))⟩
   | .bool :: ctx => ⟨RuntimeStack.value (.boolVal false) (Classical.choice (RuntimeStack.nonempty ctx))⟩
 
-public instance : (ctx : StackCtx) → Nonempty (RuntimeStack ctx) :=
+public instance : (ctx : StackContext) → Nonempty (RuntimeStack ctx) :=
   RuntimeStack.nonempty
 
 public def Cell.get {tag : Tag} (c : Cell) (h : Cell.tag c = tag)
@@ -140,7 +139,7 @@ public def Cell.get {tag : Tag} (c : Cell) (h : Cell.tag c = tag)
   | .value tag' v =>
       h ▸ v
 
-public def RuntimeStack.get {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat)
+public def RuntimeStack.get {ctx : StackContext} (stack : RuntimeStack ctx) (n : Nat)
     (tag : Tag) (hget : ctx[n]? = some tag) (hne : tag ≠ .undefined) : Value tag :=
   let hn : n < ctx.length := (List.getElem?_eq_some_iff.mp hget).choose
   let hlt : stack.top + n < stack.cells.size := by
@@ -160,7 +159,7 @@ public def RuntimeStack.get {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat
     · exact h
   Cell.get c hcell hne
 
-public def RuntimeStack.set {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat)
+public def RuntimeStack.set {ctx : StackContext} (stack : RuntimeStack ctx) (n : Nat)
     (tag : Tag) (v : Value tag) (hn : n < ctx.length) :
     RuntimeStack (ctx.set n tag) :=
   let hlt : stack.top + n < stack.cells.size := by
@@ -192,7 +191,7 @@ public def RuntimeStack.set {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat
         exact htag
   ⟨cells', stack.top, h_bounds', h_tags'⟩
 
-public def RuntimeStack.take {ctx : StackCtx} (n : Nat) (stack : RuntimeStack ctx) :
+public def RuntimeStack.take {ctx : StackContext} (n : Nat) (stack : RuntimeStack ctx) :
     RuntimeStack (ctx.take n) where
   cells := stack.cells
   top := stack.top
@@ -219,7 +218,7 @@ public def RuntimeStack.take {ctx : StackCtx} (n : Nat) (stack : RuntimeStack ct
       simp [hik]
       exact htag
 
-public def RuntimeStack.drop {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat)
+public def RuntimeStack.drop {ctx : StackContext} (stack : RuntimeStack ctx) (n : Nat)
     (hn : n ≤ ctx.length) : RuntimeStack (ctx.drop n) where
   cells := stack.cells
   top := stack.top + n
@@ -241,11 +240,11 @@ public def RuntimeStack.drop {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Na
     · rw [List.getElem?_drop]
       exact htag
 
-public def RuntimeStack.deallocate {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat)
+public def RuntimeStack.deallocate {ctx : StackContext} (stack : RuntimeStack ctx) (n : Nat)
     (hn : n ≤ ctx.length) : RuntimeStack (ctx.drop n) :=
   RuntimeStack.drop stack n hn
 
-public def RuntimeStack.append {ctx1 ctx2 : StackCtx} (s1 : RuntimeStack ctx1)
+public def RuntimeStack.append {ctx1 ctx2 : StackContext} (s1 : RuntimeStack ctx1)
     (s2 : RuntimeStack ctx2) : RuntimeStack (ctx1 ++ ctx2) where
   cells := s1.slice ++ s2.slice
   top := 0
@@ -294,7 +293,7 @@ public def RuntimeStack.undefinedStack (n : Nat) :
     · rw [List.getElem?_replicate]
       simp [hi', tagAgrees]
 
-public def RuntimeStack.allocate {ctx : StackCtx} (stack : RuntimeStack ctx) (n : Nat) :
+public def RuntimeStack.allocate {ctx : StackContext} (stack : RuntimeStack ctx) (n : Nat) :
     RuntimeStack (List.replicate n Tag.undefined ++ ctx) :=
   if h : n ≤ stack.top then
     { cells := stack.cells

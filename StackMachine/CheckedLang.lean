@@ -4,6 +4,7 @@ public import StackMachine.Value
 public import StackMachine.BinOp
 public import StackMachine.Environment
 public import StackMachine.BaseLang
+public import StackMachine.StackContext
 public import StackMachine.RuntimeStack
 public import StackMachine.CheckedExpr
 public import StackMachine.Implementation
@@ -18,14 +19,8 @@ open Implementation
 
 namespace CheckedLang
 
-public def Value.default : (tag : Tag) → tag ≠ .undefined → Value tag
-  | .undefined, h => (h rfl).elim
-  | .unit, _ => .unitVal
-  | .i32, _ => .i32Val 0
-  | .f32, _ => .f32Val 0
-  | .bool, _ => .boolVal false
 
-public theorem binOp_resultTag_ne_undefined {op : BinOp} {tag : Tag}
+public theorem binaryOpAlwaysProducesARealType {op : BinOp} {tag : Tag}
     (h : op.is_legal_operation_for_type tag = true) :
     op.resultTag tag ≠ .undefined := by
   cases op with
@@ -43,16 +38,16 @@ public theorem binOp_resultTag_ne_undefined {op : BinOp} {tag : Tag}
   | comparisonBinOp cop => simp [BinOp.resultTag]
 
 
-public structure TypedExpr (symbols : EnvironmentSymbols) (ctx : StackCtx) where
+public structure TypedExpr (symbols : EnvironmentSymbols) (ctx : StackContext) where
   tag : Tag
-  outputCtx : StackCtx
-  expr : CheckedExpr symbols ctx tag outputCtx
+  outputContext : StackContext
+  expr : CheckedExpr symbols ctx tag outputContext
 
 public theorem CheckedExpr.nonemptyTag {symbols : EnvironmentSymbols}
-    {ctx : StackCtx} {tag : Tag} {ctx' : StackCtx} :
+    {ctx : StackContext} {tag : Tag} {ctx' : StackContext} :
     CheckedExpr symbols ctx tag ctx' → Nonempty (Value tag)
   | .atom val => ⟨val⟩
-  | .binOp op _ _ h => ⟨Value.default _ (binOp_resultTag_ne_undefined h)⟩
+  | .binOp op _ _ h => ⟨Value.default _ (binaryOpAlwaysProducesARealType h)⟩
   | .allocate _ => ⟨.unitVal⟩
   | .deallocate _ _ => ⟨.unitVal⟩
   | .get _ _ hne => ⟨Value.default _ hne⟩
@@ -69,15 +64,15 @@ public def ensureBinOp (op : BinOp) (lhs rhs : Tag)
   let ⟨q⟩ ← ensure (op.is_legal_operation_for_type lhs = true) "Binary operation is illegal on this type"
   return ⟨⟨h, q⟩⟩
 
-public def constructBinOp (symbols : EnvironmentSymbols) (op : BinOp) {ctx : StackCtx}
-    (lhs : TypedExpr symbols ctx) (rhs : TypedExpr symbols lhs.outputCtx)
+public def constructBinOp (symbols : EnvironmentSymbols) (op : BinOp) {ctx : StackContext}
+    (lhs : TypedExpr symbols ctx) (rhs : TypedExpr symbols lhs.outputContext)
     : Except String (TypedExpr symbols ctx) := do
   let ⟨h, q⟩ ← ensureBinOp op lhs.tag rhs.tag
-  let rhsExpr : CheckedExpr symbols lhs.outputCtx lhs.tag rhs.outputCtx :=
+  let rhsExpr : CheckedExpr symbols lhs.outputContext lhs.tag rhs.outputContext :=
     h.symm ▸ rhs.expr
-  return ⟨op.resultTag lhs.tag, rhs.outputCtx, .binOp op lhs.expr rhsExpr q⟩
+  return ⟨op.resultTag lhs.tag, rhs.outputContext, .binOp op lhs.expr rhsExpr q⟩
 
-public def typecheckWith (symbols : EnvironmentSymbols) (ctx : StackCtx) :
+public def typecheckWith (symbols : EnvironmentSymbols) (ctx : StackContext) :
     Expr → Except String (TypedExpr symbols ctx)
   | .atom (tag := tag) val => Except.ok ⟨tag, ctx, .atom val⟩
   | .allocate n =>
@@ -97,33 +92,33 @@ public def typecheckWith (symbols : EnvironmentSymbols) (ctx : StackCtx) :
             Except.ok ⟨tag, ctx, .get n h hne⟩
   | .set n e => do
       let eT ← typecheckWith symbols ctx e
-      if hn : n < eT.outputCtx.length then
-        Except.ok ⟨.unit, eT.outputCtx.set n eT.tag, .set n eT.expr hn⟩
+      if hn : n < eT.outputContext.length then
+        Except.ok ⟨.unit, eT.outputContext.set n eT.tag, .set n eT.expr hn⟩
       else
         Except.error "Set index is out of bounds"
   | .binOp op lhs rhs => do
       let lhsT ← typecheckWith symbols ctx lhs
-      let rhsT ← typecheckWith symbols lhsT.outputCtx rhs
+      let rhsT ← typecheckWith symbols lhsT.outputContext rhs
       constructBinOp symbols op lhsT rhsT
   | .branch cmp lhs rhs => do
       let cmpT ← typecheckWith symbols ctx cmp
       let ⟨hbool⟩ ← ensure (cmpT.tag = .bool) "Branch condition must be a bool"
-      let cmpExpr : CheckedExpr symbols ctx .bool cmpT.outputCtx := hbool ▸ cmpT.expr
-      let lhsT ← typecheckWith symbols cmpT.outputCtx lhs
-      let rhsT ← typecheckWith symbols cmpT.outputCtx rhs
+      let cmpExpr : CheckedExpr symbols ctx .bool cmpT.outputContext := hbool ▸ cmpT.expr
+      let lhsT ← typecheckWith symbols cmpT.outputContext lhs
+      let rhsT ← typecheckWith symbols cmpT.outputContext rhs
       let ⟨htag⟩ ← ensure (lhsT.tag = rhsT.tag) "Branch arms must have the same type"
-      let ⟨hctx⟩ ← ensure (lhsT.outputCtx = rhsT.outputCtx)
+      let ⟨hctx⟩ ← ensure (lhsT.outputContext = rhsT.outputContext)
         "Branch arms must leave the stack in the same state"
-      let rhsExpr : CheckedExpr symbols cmpT.outputCtx lhsT.tag lhsT.outputCtx :=
+      let rhsExpr : CheckedExpr symbols cmpT.outputContext lhsT.tag lhsT.outputContext :=
         htag.symm ▸ hctx.symm ▸ rhsT.expr
-      return ⟨lhsT.tag, lhsT.outputCtx, .branch cmpExpr lhsT.expr rhsExpr⟩
+      return ⟨lhsT.tag, lhsT.outputContext, .branch cmpExpr lhsT.expr rhsExpr⟩
   | .call functionName arguments => do
       let slot ← match symbols.find? functionName with
         | some slot => Except.ok slot
         | none => Except.error s!"Unknown function: {functionName}"
       let sig := (symbols.get slot).2
-      let rec go (args : List Expr) (expected : List Tag) (ctx : StackCtx) :
-          Except String (Σ ctx' : StackCtx, CheckedArgs symbols ctx expected ctx') :=
+      let rec go (args : List Expr) (expected : List Tag) (ctx : StackContext) :
+          Except String (Σ ctx' : StackContext, CheckedArgs symbols ctx expected ctx') :=
         match args, expected with
         | [], [] => Except.ok ⟨ctx, .nil⟩
         | [], _ :: _ => Except.error "Too few arguments in call"
@@ -132,8 +127,8 @@ public def typecheckWith (symbols : EnvironmentSymbols) (ctx : StackCtx) :
             let argT ← typecheckWith symbols ctx arg
             let ⟨h⟩ ← ensure (argT.tag = expectedTag)
               "Call argument type does not match the function signature"
-            let ⟨ctx', rest⟩ ← go args expected argT.outputCtx
-            let argExpr : CheckedExpr symbols ctx expectedTag argT.outputCtx :=
+            let ⟨ctx', rest⟩ ← go args expected argT.outputContext
+            let argExpr : CheckedExpr symbols ctx expectedTag argT.outputContext :=
               h ▸ argT.expr
             return ⟨ctx', .cons argExpr rest⟩
       let ⟨ctx', checkedArgs⟩ ← go arguments sig.inputs ctx
@@ -142,11 +137,11 @@ public def typecheckWith (symbols : EnvironmentSymbols) (ctx : StackCtx) :
         { debug_name := functionName, function_slot := slot }
       return ⟨sig.output, ctx', .call ref checkedArgs hout⟩
 
-public def typecheck (symbols : EnvironmentSymbols) (e : Expr) (ctx : StackCtx := [])
+public def typecheck (symbols : EnvironmentSymbols) (e : Expr) (ctx : StackContext := [])
     : Except String (TypedExpr symbols ctx) :=
   typecheckWith symbols ctx e
 
-public def typecheckIn (symbols : EnvironmentSymbols) (e : Expr) (ctx : StackCtx := [])
+public def typecheckIn (symbols : EnvironmentSymbols) (e : Expr) (ctx : StackContext := [])
     : Except String (TypedExpr symbols ctx) :=
   typecheckWith symbols ctx e
 
@@ -156,14 +151,14 @@ public def typecheckFunction (symbols : EnvironmentSymbols) (sig : FunctionSigna
   let typed ← typecheckWith symbols sig.inputs body
   let ⟨h⟩ ← ensure (typed.tag = sig.output)
     "Function body does not match its declared output type"
-  let bodyExpr : CheckedExpr symbols sig.inputs sig.output typed.outputCtx :=
+  let bodyExpr : CheckedExpr symbols sig.inputs sig.output typed.outputContext :=
     h ▸ typed.expr
-  return ⟨typed.outputCtx, bodyExpr⟩
+  return ⟨typed.outputContext, bodyExpr⟩
 
 mutual
   public partial def evalChecked {symbols : EnvironmentSymbols}
       (env : EnvironmentWithImplementation symbols)
-      {ctx : StackCtx} {tag : Tag} {ctx' : StackCtx}
+      {ctx : StackContext} {tag : Tag} {ctx' : StackContext}
       [Nonempty (Value tag)] :
       CheckedExpr symbols ctx tag ctx' → RuntimeStack ctx → Value tag × RuntimeStack ctx'
     | .atom val, stack => (val, stack)
@@ -196,7 +191,7 @@ mutual
 
   public partial def evalArgs {symbols : EnvironmentSymbols}
       (env : EnvironmentWithImplementation symbols)
-      {ctx : StackCtx} {tags : List Tag} {ctx' : StackCtx} :
+      {ctx : StackContext} {tags : List Tag} {ctx' : StackContext} :
       CheckedArgs symbols ctx tags ctx' → RuntimeStack ctx →
         RuntimeStack tags × RuntimeStack ctx'
     | .nil, stack => (.nil, stack)
@@ -208,14 +203,14 @@ mutual
 end
 
 public def eval {symbols : EnvironmentSymbols} (env : EnvironmentWithImplementation symbols)
-    {tag : Tag} {ctx' : StackCtx} (expr : CheckedExpr symbols [] tag ctx') :
+    {tag : Tag} {ctx' : StackContext} (expr : CheckedExpr symbols [] tag ctx') :
     Value tag :=
   haveI : Nonempty (Value tag) := CheckedExpr.nonemptyTag expr
   (evalChecked env expr .nil).1
 
 public def evalTyped {symbols : EnvironmentSymbols} (env : EnvironmentWithImplementation symbols)
-    {ctx : StackCtx} (k : TypedExpr symbols ctx) (stack : RuntimeStack ctx) :
-    Value k.tag × RuntimeStack k.outputCtx :=
+    {ctx : StackContext} (k : TypedExpr symbols ctx) (stack : RuntimeStack ctx) :
+    Value k.tag × RuntimeStack k.outputContext :=
   haveI : Nonempty (Value k.tag) := CheckedExpr.nonemptyTag k.expr
   evalChecked env k.expr stack
 

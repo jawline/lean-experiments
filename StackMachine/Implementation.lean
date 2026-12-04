@@ -4,6 +4,7 @@ public import StackMachine.Value
 public import StackMachine.Environment
 public import StackMachine.CheckedExpr
 public import StackMachine.BaseLang
+public import StackMachine.StackContext
 public import StackMachine.RuntimeStack
 
 open Value
@@ -15,8 +16,8 @@ namespace Implementation
 
 
 public structure CheckedFunction (symbols : EnvironmentSymbols) (sig : FunctionSignature) where
-  outputCtx : StackCtx
-  body : CheckedExpr symbols sig.inputs sig.output outputCtx
+  outputContext : StackContext
+  body : CheckedExpr symbols sig.inputs sig.output outputContext
 
 public structure CheckedImplementation (symbols : EnvironmentSymbols) where
   slot : Fin symbols.size
