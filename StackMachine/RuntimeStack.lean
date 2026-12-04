@@ -1,7 +1,7 @@
 module
 
-public import HelloWorld.Value
-public import HelloWorld.Environment
+public import StackMachine.Value
+public import StackMachine.Environment
 
 open Value
 

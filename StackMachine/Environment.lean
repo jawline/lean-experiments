@@ -1,6 +1,6 @@
 module
 
-public import HelloWorld.Value
+public import StackMachine.Value
 
 open Value
 

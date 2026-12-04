@@ -1,10 +1,10 @@
 module
 
-public import HelloWorld.Value
-public import HelloWorld.Environment
-public import HelloWorld.CheckedExpr
-public import HelloWorld.BaseLang
-public import HelloWorld.RuntimeStack
+public import StackMachine.Value
+public import StackMachine.Environment
+public import StackMachine.CheckedExpr
+public import StackMachine.BaseLang
+public import StackMachine.RuntimeStack
 
 open Value
 open Environment

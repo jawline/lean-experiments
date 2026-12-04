@@ -3,7 +3,7 @@ module
 import Mathlib.Data.Nat.Bits
 import Aesop
 
-public import HelloWorld.Value
+public import StackMachine.Value
 
 namespace Value
 

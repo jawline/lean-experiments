@@ -1,6 +1,6 @@
-name = "HelloWorld"
+name = "StackMachine"
 version = "0.1.0"
-defaultTargets = ["helloworld"]
+defaultTargets = ["stackmachine"]
 
 [[require]]
 name = "mathlib"
@@ -11,8 +11,8 @@ name = "leanfmt"
 scope = "duckki"
 
 [[lean_lib]]
-name = "HelloWorld"
+name = "StackMachine"
 
 [[lean_exe]]
-name = "helloworld"
+name = "stackmachine"
 root = "Main"

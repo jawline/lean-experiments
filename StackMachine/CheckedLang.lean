@@ -1,12 +1,12 @@
 module
 
-public import HelloWorld.Value
-public import HelloWorld.BinOp
-public import HelloWorld.Environment
-public import HelloWorld.BaseLang
-public import HelloWorld.RuntimeStack
-public import HelloWorld.CheckedExpr
-public import HelloWorld.Implementation
+public import StackMachine.Value
+public import StackMachine.BinOp
+public import StackMachine.Environment
+public import StackMachine.BaseLang
+public import StackMachine.RuntimeStack
+public import StackMachine.CheckedExpr
+public import StackMachine.Implementation
 
 import Aesop
 

@@ -3,7 +3,7 @@ module
 import Mathlib.Data.Nat.Bits
 import Aesop
 
-namespace HelloWorld
+namespace StackMachine
 
 public def hello := "world"
 
@@ -64,4 +64,4 @@ public def eval : Expr → Except String Value
   | Expr.add lhs rhs => doArithmeticOrTypeError (applySafeArithmetic (. + .)) lhs rhs
   | Expr.sub lhs rhs => doArithmeticOrTypeError (applySafeArithmetic (. - .)) lhs rhs
 
-end HelloWorld
+end StackMachine
