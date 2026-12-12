@@ -23,3 +23,5 @@ public def Value.default : (tag : Tag) → tag ≠ .undefined → Value tag
   | .i32, _ => .i32Val 0
   | .f32, _ => .f32Val 0
   | .bool, _ => .boolVal false
+
+public instance : Nonempty (Value .bool) := ⟨.boolVal false⟩

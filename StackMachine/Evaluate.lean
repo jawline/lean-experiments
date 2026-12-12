@@ -19,6 +19,12 @@ open Implementation
 
 namespace Evaluate
 
+-- Any checked expression has a well-defined output tag, so `Value tag` is
+-- always inhabited for expressions we might evaluate.
+private theorem nonempty {symbols : EnvironmentSymbols} {ctx tag ctx' : _}
+    (e : CheckedExpr symbols ctx tag ctx') : Nonempty (Value tag) :=
+  CheckedExpr.evaluationNeverProducesUndefinedValues e
+
 mutual
   public partial def evalChecked {symbols : EnvironmentSymbols}
       (env : EnvironmentWithImplementation symbols)
@@ -27,7 +33,7 @@ mutual
       CheckedExpr symbols ctx tag ctx' → RuntimeStack ctx → Value tag × RuntimeStack ctx'
     | .atom val, stack => (val, stack)
     | .binOp (tag := operandTag) op lhs rhs is_legal, stack =>
-        haveI : Nonempty (Value operandTag) := CheckedExpr.evaluationNeverProducesUndefinedValues lhs
+        haveI := nonempty lhs
         let (lv, stack1) := evalChecked env lhs stack
         let (rv, stack2) := evalChecked env rhs stack1
         (BinOp.implementation op operandTag is_legal lv rv, stack2)
@@ -36,12 +42,11 @@ mutual
     | .get (tag := tag) n h hne, stack =>
         (RuntimeStack.get stack n tag h hne, stack)
     | .set (tag := tag) n e hn, stack =>
-        haveI : Nonempty (Value tag) := CheckedExpr.evaluationNeverProducesUndefinedValues e
+        haveI := nonempty e
         let (v, stack1) := evalChecked env e stack
         (.unitVal, RuntimeStack.set stack1 n tag v hn)
     | .branch (tag := tag) cmp lhs rhs, stack =>
-        haveI : Nonempty (Value tag) := CheckedExpr.evaluationNeverProducesUndefinedValues lhs
-        haveI : Nonempty (Value .bool) := ⟨.boolVal false⟩
+        haveI := nonempty lhs
         let (cond, stack1) := evalChecked env cmp stack
         match cond with
         | .boolVal b => if b then evalChecked env lhs stack1 else evalChecked env rhs stack1
@@ -62,7 +67,7 @@ mutual
         RuntimeStack tags × RuntimeStack ctx'
     | .nil, stack => (.nil, stack)
     | .cons (tag := tag) arg rest, stack =>
-        haveI : Nonempty (Value tag) := CheckedExpr.evaluationNeverProducesUndefinedValues arg
+        haveI := nonempty arg
         let (v, stack1) := evalChecked env arg stack
         let (calleeRest, stack2) := evalArgs env rest stack1
         (.value v calleeRest, stack2)
@@ -71,13 +76,13 @@ end
 public def eval {symbols : EnvironmentSymbols} (env : EnvironmentWithImplementation symbols)
     {tag : Tag} {ctx' : StackContext} (expr : CheckedExpr symbols [] tag ctx') :
     Value tag :=
-  haveI : Nonempty (Value tag) := CheckedExpr.evaluationNeverProducesUndefinedValues expr
+  haveI := nonempty expr
   (evalChecked env expr .nil).1
 
 public def evalTyped {symbols : EnvironmentSymbols} (env : EnvironmentWithImplementation symbols)
     {ctx : StackContext} (k : TypedExpr symbols ctx) (stack : RuntimeStack ctx) :
     Value k.tag × RuntimeStack k.outputContext :=
-  haveI : Nonempty (Value k.tag) := CheckedExpr.evaluationNeverProducesUndefinedValues k.expr
+  haveI := nonempty k.expr
   evalChecked env k.expr stack
 
 end Evaluate
