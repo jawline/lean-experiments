@@ -25,6 +25,13 @@ private theorem nonempty {symbols : EnvironmentSymbols} {ctx tag ctx' : _}
     (e : CheckedExpr symbols ctx tag ctx') : Nonempty (Value tag) :=
   CheckedExpr.evaluationNeverProducesUndefinedValues e
 
+-- The `call` case can't use `nonempty` (it must inhabit the callee's declared
+-- output type from the constructor's `hout` proof instead), so it gets its own
+-- helper mirroring the one above.
+private theorem nonemptyOutput {symbols : EnvironmentSymbols} {slot : Fin symbols.size}
+    (hout : (symbols.get slot).2.output ≠ .undefined) :
+    Nonempty (Value (symbols.get slot).2.output) := ⟨Value.default _ hout⟩
+
 mutual
   public partial def evalChecked {symbols : EnvironmentSymbols}
       (env : EnvironmentWithImplementation symbols)
@@ -34,29 +41,30 @@ mutual
     | .atom val, stack => (val, stack)
     | .binOp (tag := operandTag) op lhs rhs is_legal, stack =>
         haveI := nonempty lhs
-        let (lv, stack1) := evalChecked env lhs stack
-        let (rv, stack2) := evalChecked env rhs stack1
-        (BinOp.implementation op operandTag is_legal lv rv, stack2)
+        let (lv, stack) := evalChecked env lhs stack
+        let (rv, stack) := evalChecked env rhs stack
+        (BinOp.implementation op operandTag is_legal lv rv, stack)
     | .allocate n, stack => (.unitVal, RuntimeStack.allocate stack n)
     | .deallocate n h, stack => (.unitVal, RuntimeStack.deallocate stack n h)
     | .get (tag := tag) n h hne, stack =>
         (RuntimeStack.get stack n tag h hne, stack)
     | .set (tag := tag) n e hn, stack =>
         haveI := nonempty e
-        let (v, stack1) := evalChecked env e stack
-        (.unitVal, RuntimeStack.set stack1 n tag v hn)
+        let (v, stack) := evalChecked env e stack
+        (.unitVal, RuntimeStack.set stack n tag v hn)
     | .branch (tag := tag) cmp lhs rhs, stack =>
         haveI := nonempty lhs
-        let (cond, stack1) := evalChecked env cmp stack
+        let (cond, stack) := evalChecked env cmp stack
         match cond with
-        | .boolVal b => if b then evalChecked env lhs stack1 else evalChecked env rhs stack1
+        | .boolVal b => if b then evalChecked env lhs stack else evalChecked env rhs stack
     | .call ref args hout, stack =>
-        let (calleeStack, stack1) := evalArgs env args stack
+        let (calleeStack, stack) := evalArgs env args stack
         let checkedFunction := EnvironmentWithImplementation.get env ref.function_slot
-        haveI : Nonempty (Value (symbols.get ref.function_slot).2.output) :=
-          ⟨Value.default _ hout⟩
+        haveI := nonemptyOutput hout
+        -- The callee's own output stack is discarded; `call` only propagates
+        -- the result value, leaving the caller's stack (`stack`) unchanged.
         let (result, _) := evalChecked env checkedFunction.body calleeStack
-        (result, stack1)
+        (result, stack)
 
   -- Evaluate a CheckedArgs list, yielding a new stack of exactly the shape
   -- tags and a new local stack context (ctx') 
@@ -68,9 +76,9 @@ mutual
     | .nil, stack => (.nil, stack)
     | .cons (tag := tag) arg rest, stack =>
         haveI := nonempty arg
-        let (v, stack1) := evalChecked env arg stack
-        let (calleeRest, stack2) := evalArgs env rest stack1
-        (.value v calleeRest, stack2)
+        let (v, stack) := evalChecked env arg stack
+        let (calleeRest, stack) := evalArgs env rest stack
+        (.value v calleeRest, stack)
 end
 
 public def eval {symbols : EnvironmentSymbols} (env : EnvironmentWithImplementation symbols)
