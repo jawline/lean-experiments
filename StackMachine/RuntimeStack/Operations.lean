@@ -16,9 +16,9 @@ public def RuntimeStack.nil : RuntimeStack [] where
     intro i hi
     simp at hi
 
-public def RuntimeStack.value {ctx : StackContext} {tag : Tag} (v : Value tag)
-    (rest : RuntimeStack ctx) : RuntimeStack (tag :: ctx) where
-  cells := #[Cell.value tag v] ++ rest.slice
+public def RuntimeStack.cons (head : Cell) {ctx : StackContext} (rest : RuntimeStack ctx) :
+    RuntimeStack (Cell.tag head :: ctx) where
+  cells := #[head] ++ rest.slice
   top := 0
   h_bounds := by
     simp [Array.size_append, RuntimeStack.slice.lengthMatchesContext]
@@ -27,10 +27,10 @@ public def RuntimeStack.value {ctx : StackContext} {tag : Tag} (v : Value tag)
     intro i hi
     cases i with
     | zero =>
-        refine ⟨Cell.value tag v, ?_, ?_⟩
+        refine ⟨head, ?_, ?_⟩
         · rw [Array.getElem?_append_left (by simp)]
           simp
-        · simp [Cell.tagAgrees, Cell.tag]
+        · simp [Cell.tagAgrees]
     | succ j =>
         have hj : j < ctx.length := by simpa using hi
         obtain ⟨cell, hcell, htag⟩ := rest.h_tags j hj
@@ -42,6 +42,10 @@ public def RuntimeStack.value {ctx : StackContext} {tag : Tag} (v : Value tag)
           · simpa using hcell'
           · simp
         · simpa using htag
+
+public def RuntimeStack.value {ctx : StackContext} {tag : Tag} (v : Value tag)
+    (rest : RuntimeStack ctx) : RuntimeStack (tag :: ctx) :=
+  RuntimeStack.cons (.value tag v) rest
 
 public def Cell.get {tag : Tag} (c : Cell) (h : Cell.tag c = tag)
     (hne : tag ≠ .undefined) : Value tag :=
@@ -135,7 +139,7 @@ public def RuntimeStack.append {ctx1 ctx2 : StackContext} (s1 : RuntimeStack ctx
   cells := s1.slice ++ s2.slice
   top := 0
   h_bounds := by
-    simp [Array.size_append, RuntimeStack.slice.lengthMatchesContext, RuntimeStack.slice.lengthMatchesContext, List.length_append]
+    simp [Array.size_append, RuntimeStack.slice.lengthMatchesContext, List.length_append]
   h_tags := by
     intro i hi
     by_cases hi1 : i < ctx1.length

@@ -67,7 +67,7 @@ mutual
         (result, stack)
 
   -- Evaluate a CheckedArgs list, yielding a new stack of exactly the shape
-  -- tags and a new local stack context (ctx') 
+  -- tags and a new local stack context (ctx')
   public partial def evalArgs {symbols : EnvironmentSymbols}
       (env : EnvironmentWithImplementation symbols)
       {ctx : StackContext} {tags : List Tag} {ctx' : StackContext} :

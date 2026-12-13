@@ -55,9 +55,9 @@ mutual
         CheckedArgs symbols ctx (tag :: tags) ctx2
 end
 
--- This shows that for any CHeckedExpr symbols ctx tag ctx' it is possible to
--- construct a value in the : Value tag type (so it is not undefined, which has
--- a tag but not way to construct the unductive value).
+-- This shows that for any CheckedExpr symbols ctx tag ctx' it is possible to
+-- construct a value of type `Value tag`. In particular the tag is not
+-- `.undefined`, the one tag for which no value can be constructed.
 public theorem CheckedExpr.evaluationNeverProducesUndefinedValues {symbols : EnvironmentSymbols}
     {ctx : StackContext} {tag : Tag} {ctx' : StackContext} :
     CheckedExpr symbols ctx tag ctx' → Nonempty (Value tag)

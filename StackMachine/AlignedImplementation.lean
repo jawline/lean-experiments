@@ -38,15 +38,13 @@ public def buildAlignedImplementations {symbols : EnvironmentSymbols} {Impl : Ty
                 prev.implementations[i.val]'hi := by
               simp [implementations, Vector.getElem_push_lt, hi]
             rw [hget]
-            have hprev := prev.h_slot ⟨i.val, hi⟩
-            rw [hprev]
+            exact prev.h_slot ⟨i.val, hi⟩
           · obtain ⟨iv, hiv⟩ := i
             have hival : iv = n := Nat.eq_of_lt_succ_of_not_lt hiv hi
             have hget : (implementations[iv]'hiv) = implementation := by
               subst hival
               simp [implementations, Vector.getElem_push_eq]
-            rw [hget]
-            rw [hslot]
+            rw [hget, hslot]
             apply Fin.ext
             exact hival.symm
       } : AlignedImplementations symbols Impl slotOf (n + 1) h_n)

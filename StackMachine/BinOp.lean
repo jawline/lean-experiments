@@ -16,32 +16,27 @@ public inductive ArithmeticBinOp where
   | .unit | .i32 | .f32 => true
   | .undefined | .bool => false
 
-public def ArithmeticBinOp.implementation (op : ArithmeticBinOp)
+@[expose] public def ArithmeticBinOp.evalInt32 (op : ArithmeticBinOp) (a b : Int32) : Int32 :=
+  match op with
+  | .add => a + b
+  | .subtract => a - b
+  | .multiply => a * b
+  | .divide => a / b
+
+@[expose] public def ArithmeticBinOp.evalFloat32 (op : ArithmeticBinOp) (a b : Float32) : Float32 :=
+  match op with
+  | .add => a + b
+  | .subtract => a - b
+  | .multiply => a * b
+  | .divide => a / b
+
+@[expose] public def ArithmeticBinOp.implementation (op : ArithmeticBinOp)
     : (tag : Tag) → op.is_legal_operation_for_type tag = true → Value tag → Value tag → Value tag
   | .unit, _, _, _ => .unitVal
-  | .i32, _, .i32Val a, .i32Val b =>
-      .i32Val
-        (match op with
-          | .add => a + b
-          | .subtract => a - b
-          | .multiply => a * b
-          | .divide => a / b)
-  | .f32, _, .f32Val a, .f32Val b =>
-      .f32Val
-        (match op with
-          | .add => a + b
-          | .subtract => a - b
-          | .multiply => a * b
-          | .divide => a / b)
+  | .i32, _, .i32Val a, .i32Val b => .i32Val (op.evalInt32 a b)
+  | .f32, _, .f32Val a, .f32Val b => .f32Val (op.evalFloat32 a b)
   | .undefined, h, _, _ => nomatch h
   | .bool, h, _, _ => nomatch h
-
-public def binOp {t : Tag} (op : ArithmeticBinOp)
-    (select_implementation
-      : (tag : Tag) → op.is_legal_operation_for_type tag = true → Value tag → Value tag → Value tag)
-    (lhs : Value t) (rhs : Value t) (h : op.is_legal_operation_for_type t = true)
-    : Value t :=
-  select_implementation t h lhs rhs
 
 public inductive ComparisonBinOp where
   | equal
